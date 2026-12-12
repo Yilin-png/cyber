@@ -42,13 +42,13 @@
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/auth.css" />
     <link rel="stylesheet" href="css/nature-theme.css" />
-    <link rel="stylesheet" href="css/nature-home.css?v=community1" />
+    <link rel="stylesheet" href="css/nature-home.css?v=yinyu1" />
     <script src="js/util.js" defer=""></script>
     <script src="js/theme.js" defer=""></script>
     <script src="js/api.js" defer=""></script>
     <script src="js/data.js?v=b03-content1" defer=""></script>
     <script src="js/bgm.js?v=b03-2" defer=""></script>
-    <script src="js/home.js?v=b03-playful1" defer=""></script>
+    <script src="js/home.js?v=yinyu1" defer=""></script>
     <link rel="stylesheet" href="css/refinements.css?v=b03-content1" />
     <script src="js/i18n.js"></script>
     <link rel="stylesheet" href="css/expedition.css?v=b03-playful1" />
@@ -440,8 +440,131 @@
                 <p>带上一个 AI 技巧或难题，现场交流。</p>
                 <div class="meetup-actions">
                   <a class="button dark" href="apply.html">提交参加意向 ↗</a
+                  ><a class="text-link" href="#yinyu">引玉人征集 ↓</a
                   ><a class="text-link" href="process.html">活动流程 ↗</a>
                 </div>
+              </div>
+            </div>
+            <div class="yinyu-board" id="yinyu" aria-labelledby="yinyu-title">
+              <div class="yinyu-head">
+                <div class="yinyu-intro">
+                  <div class="yinyu-meta-row">
+                    <span class="yinyu-kicker">LEAD SHARER / 每期引玉人</span>
+                    <span class="yinyu-badge" id="yinyu-status-badge">第四期 · 征集中</span>
+                  </div>
+                  <h3 id="yinyu-title">抛一块真实的砖，引全场一起打磨。</h3>
+                  <p class="yinyu-lead" id="yinyu-subtitle">
+                    每期邀请 1–2 位领衔分享人，带一个真实 AI 实践案例或待解难题开场，抛砖引玉，开启全场深度交流。
+                  </p>
+                </div>
+                <div class="yinyu-progress-card">
+                  <div class="yinyu-progress-top">
+                    <strong id="yinyu-campaign-title">第四期 · 引玉人征集中</strong>
+                    <span class="yinyu-progress-ratio" id="yinyu-progress-ratio">已确认 0 / 2 位</span>
+                  </div>
+                  <div class="yinyu-meter" aria-hidden="true">
+                    <i id="yinyu-meter-fill" style="width: 0%"></i>
+                  </div>
+                  <p class="yinyu-progress-meta" id="yinyu-progress-meta">
+                    当前 0 个公开候选议题 · 经组织者审核后上墙供大家附议
+                  </p>
+                  <p class="yinyu-deadline" id="yinyu-deadline" hidden=""></p>
+                  <div class="yinyu-cta-row">
+                    <button
+                      type="button"
+                      class="button dark yinyu-open-btn"
+                      id="yinyu-self-btn"
+                      data-yinyu-open="self"
+                    >
+                      我要自荐成为引玉人 ↗
+                    </button>
+                    <button
+                      type="button"
+                      class="yinyu-ghost-btn"
+                      id="yinyu-nominate-btn"
+                      data-yinyu-open="nominate"
+                    >
+                      推荐身边的引玉人 ↗
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <details class="yinyu-guide">
+                <summary>
+                  <span>什么是「引玉人」？角色说明与会前准备指引</span>
+                  <span class="yinyu-plus" aria-hidden="true">＋</span>
+                </summary>
+                <div class="yinyu-guide-grid">
+                  <article>
+                    <span class="yinyu-step-no">01</span>
+                    <h4>领衔开场，不必完美</h4>
+                    <p>
+                      引玉人不是单向授课的讲师，而是抛出第一块“砖”的人：一个亲自跑通的 AI 工作流、一套顺手的提示词，或一个卡了很久的真实难题，都能点燃全场讨论。
+                    </p>
+                  </article>
+                  <article>
+                    <span class="yinyu-step-no">02</span>
+                    <h4>建议结构与时长</h4>
+                    <p>
+                      建议准备 15–20 分钟，按「应用场景 → 具体做法 → 真实效果或卡点 → 留给大家的问题」展开，欢迎带电脑现场演示或展示真实样例。
+                    </p>
+                  </article>
+                  <article>
+                    <span class="yinyu-step-no">03</span>
+                    <h4>组织支持与隐私约定</h4>
+                    <p>
+                      组织者会在会前协助你梳理节奏与演示环境；现场优先聚焦拆解你的课题，并沉淀会后反馈与纪要。未经分享人同意，全程不录屏、不拍照。
+                    </p>
+                  </article>
+                </div>
+              </details>
+
+              <div class="yinyu-roster" id="yinyu-roster">
+                <div class="yinyu-subhead">
+                  <div class="yinyu-tabs" role="tablist" aria-label="引玉人名单切换">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected="true"
+                      data-yinyu-roster="confirmed"
+                    >
+                      已确认引玉人 <span id="yinyu-confirmed-count">0</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected="false"
+                      data-yinyu-roster="past"
+                    >
+                      往期引玉人 <span id="yinyu-past-count">0</span>
+                    </button>
+                  </div>
+                  <p class="yinyu-subnote" id="yinyu-roster-note">
+                    由组织者与分享人确认后公开展示
+                  </p>
+                </div>
+                <div class="yinyu-roster-list" id="yinyu-roster-list"></div>
+              </div>
+
+              <div class="yinyu-wall" id="yinyu-wall">
+                <div class="yinyu-subhead">
+                  <div>
+                    <h4>候选议题墙</h4>
+                    <p class="yinyu-subnote" id="yinyu-wall-note">
+                      通过审核的提案会在此公开展示（联系方式仅组织者可见），点击「附议」选出你最想听的主题。
+                    </p>
+                  </div>
+                  <div class="yinyu-sort" role="group" aria-label="候选议题排序">
+                    <button type="button" data-yinyu-sort="hot" aria-pressed="true">
+                      按附议热度
+                    </button>
+                    <button type="button" data-yinyu-sort="new" aria-pressed="false">
+                      按最新上墙
+                    </button>
+                  </div>
+                </div>
+                <div class="yinyu-topic-list" id="yinyu-topic-list" aria-live="polite"></div>
               </div>
             </div>
             <div class="activity-archive" id="archive">
@@ -1135,6 +1258,159 @@
               >阅读出版社的背景介绍 ↗</a
             >
           </p>
+        </dialog>
+        <dialog
+          id="yinyu-dialog"
+          class="yinyu-dialog"
+          aria-labelledby="yinyu-dialog-title"
+          aria-describedby="yinyu-dialog-desc"
+        >
+          <button type="button" class="dialog-close" aria-label="关闭引玉人征集窗口">
+            ×
+          </button>
+          <p class="kicker">LEAD SHARER / 引玉人征集</p>
+          <h2 id="yinyu-dialog-title">自荐成为引玉人</h2>
+          <p id="yinyu-dialog-desc" class="yinyu-dialog-desc">
+            不需要“完美方案”，带上真实场景、做法或还没解开的难题，就能开启一场好讨论。联系方式仅组织者可见。
+          </p>
+          <div class="yinyu-mode-switch" role="tablist" aria-label="提交方式">
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-yinyu-mode="self"
+            >
+              我要自荐
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-yinyu-mode="nominate"
+            >
+              推荐他人
+            </button>
+          </div>
+          <form id="yinyu-form" class="yinyu-form" novalidate="">
+            <input type="hidden" name="mode" id="yinyu-mode-input" value="self" />
+            <div class="yinyu-field-row">
+              <div class="yinyu-field">
+                <label for="yinyu-issue">意向期次 <span class="yinyu-req">必填</span></label>
+                <select id="yinyu-issue" name="issue">
+                  <option value="第四期">第四期</option>
+                  <option value="第五期">第五期</option>
+                  <option value="时间灵活">后续任意一期（时间灵活）</option>
+                </select>
+              </div>
+              <div class="yinyu-field">
+                <label for="yinyu-speaker" id="yinyu-speaker-label">你的称呼 <span class="yinyu-req">必填</span></label>
+                <input
+                  id="yinyu-speaker"
+                  name="speakerName"
+                  required=""
+                  maxlength="40"
+                  placeholder="昵称即可"
+                  autocomplete="nickname"
+                />
+              </div>
+            </div>
+
+            <div class="yinyu-field" id="yinyu-recommender-wrap" hidden="">
+              <label for="yinyu-recommender">你的称呼（推荐人） <span class="yinyu-req">必填</span></label>
+              <input
+                id="yinyu-recommender"
+                name="recommenderName"
+                maxlength="40"
+                placeholder="方便组织者说明是谁推荐的"
+              />
+            </div>
+
+            <p class="yinyu-autofill-note" id="yinyu-autofill-note" hidden="">
+              已为你自动带入当前登录成员称呼，可随时修改。
+            </p>
+
+            <div class="yinyu-field">
+              <label for="yinyu-contact" id="yinyu-contact-label">联系方式 <span class="yinyu-req">必填</span></label>
+              <input
+                id="yinyu-contact"
+                name="contact"
+                required=""
+                maxlength="80"
+                placeholder="微信、手机或邮箱（仅组织者联系使用，不公开）"
+              />
+              <small class="yinyu-hint" id="yinyu-contact-hint">
+                仅用于组织者私下沟通排期与议题，绝不在公开页面显示。
+              </small>
+            </div>
+
+            <div class="yinyu-field">
+              <label for="yinyu-topic">拟抛出的“砖” / 分享主题 <span class="yinyu-req">必填</span></label>
+              <input
+                id="yinyu-topic"
+                name="topic"
+                required=""
+                maxlength="120"
+                placeholder="例如：用 Claude Code + Skill 把周报与交付文档压缩到 10 分钟"
+              />
+            </div>
+
+            <div class="yinyu-field">
+              <label for="yinyu-summary">应用场景、做法或待解难题 <span class="yinyu-req">必填</span></label>
+              <textarea
+                id="yinyu-summary"
+                name="summary"
+                required=""
+                rows="4"
+                maxlength="1000"
+                placeholder="简述你遇到的真实场景、已经验证的做法，或卡住的难题与想和大家探讨的问题。审核通过后将展示在首页候选议题墙。"
+              ></textarea>
+            </div>
+
+            <div class="yinyu-field-row">
+              <div class="yinyu-field">
+                <label for="yinyu-format">预计分享形式 <span class="yinyu-opt">选填</span></label>
+                <select id="yinyu-format" name="format">
+                  <option value="live-demo">现场演示（带电脑实操）</option>
+                  <option value="case-walkthrough">案例拆解（方法与踩坑复盘）</option>
+                  <option value="problem-clinic">难题共诊（抛出卡点一起想办法）</option>
+                  <option value="flexible">形式灵活，现场交流</option>
+                </select>
+              </div>
+              <div class="yinyu-field">
+                <label for="yinyu-duration">预计时长 <span class="yinyu-opt">选填</span></label>
+                <select id="yinyu-duration" name="duration">
+                  <option value="15分钟">15 分钟左右</option>
+                  <option value="20分钟" selected="">20 分钟左右</option>
+                  <option value="30分钟">30 分钟（含集中讨论）</option>
+                  <option value="时间灵活">时间灵活</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="yinyu-field">
+              <label for="yinyu-support">需要组织者配合的事项 <span class="yinyu-opt">选填</span></label>
+              <input
+                id="yinyu-support"
+                name="supportNeeded"
+                maxlength="300"
+                placeholder="如：需要投屏转接头 / 希望会前先试讲 5 分钟（仅组织者可见）"
+              />
+            </div>
+
+            <div class="hp-field" aria-hidden="true">
+              <label>Website<input name="website" tabindex="-1" autocomplete="off" /></label>
+            </div>
+
+            <div class="yinyu-form-actions">
+              <button type="submit" class="button dark" id="yinyu-submit-btn">
+                提交引玉人提案 ↗
+              </button>
+              <button type="button" class="yinyu-cancel-btn" id="yinyu-cancel-btn">
+                暂不提交
+              </button>
+            </div>
+            <div class="form-msg" id="yinyu-form-msg" aria-live="polite"></div>
+          </form>
         </dialog>
       </div>
     </div>

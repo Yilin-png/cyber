@@ -1,11 +1,14 @@
-/** Durable Object：整库 JSON 持久化（申请 / 用户 / 评论） */
+/** Durable Object：整库 JSON 持久化（申请 / 用户 / 评论 / 引玉人征集） */
 import { DurableObject } from "cloudflare:workers";
+import { defaultSparkConfig, normalizeSparkConfig } from "./sparks.js";
 
 function emptyDb() {
   return {
     applications: [],
     users: [],
     comments: [],
+    sparks: [],
+    sparkConfig: defaultSparkConfig(),
     sessions: {}
   };
 }
@@ -29,6 +32,8 @@ function normalize(stored) {
   if (!Array.isArray(db.applications)) db.applications = [];
   if (!Array.isArray(db.users)) db.users = [];
   if (!Array.isArray(db.comments)) db.comments = [];
+  if (!Array.isArray(db.sparks)) db.sparks = [];
+  db.sparkConfig = normalizeSparkConfig(db.sparkConfig);
   return db;
 }
 

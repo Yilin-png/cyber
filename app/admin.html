@@ -186,12 +186,73 @@
   }
   .perm-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 
+  .admin-tabs{
+    display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 8px;
+    border-bottom:1px solid var(--line);padding-bottom:10px;
+  }
+  .admin-tab{
+    font-family:var(--font-sans);font-size:var(--text-sm);
+    padding:8px 16px;border:1px solid var(--line);background:transparent;
+    color:var(--ash);cursor:pointer;display:inline-flex;align-items:center;gap:8px;
+    transition:border-color .18s,color .18s,background .18s;
+  }
+  .admin-tab:hover{color:var(--paper);border-color:var(--cyan)}
+  .admin-tab[aria-selected="true"]{
+    color:var(--paper);border-color:var(--cyan);background:rgba(63,224,208,.1);font-weight:600;
+  }
+  .tab-badge{
+    font-family:var(--font-mono);font-size:11px;padding:1px 7px;
+    border-radius:999px;border:1px solid var(--line);color:var(--arcane);
+  }
+  .tab-badge:empty{display:none}
+  .spark-config-box{
+    margin:14px 0 12px;border:1px dashed var(--line);padding:12px 16px;
+    background:var(--panel);
+  }
+  .spark-config-box summary{
+    cursor:pointer;font-size:var(--text-sm);color:var(--paper);font-weight:500;
+    list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;
+  }
+  .spark-config-box summary::-webkit-details-marker{display:none}
+  .spark-config-grid{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px;
+  }
+  .spark-config-grid .field{margin:0}
+  .spark-config-grid .span-2{grid-column:span 2}
+  .spark-config-grid .span-3{grid-column:1/-1}
+  .spark-config-grid input,.spark-config-grid select,.spark-config-grid textarea,
+  .spark-modal input,.spark-modal select,.spark-modal textarea{
+    width:100%;box-sizing:border-box;padding:9px 11px;
+    background:var(--void);color:var(--paper);border:1px solid var(--line);
+    font:400 13px/1.5 var(--font-sans);
+  }
+  .spark-config-actions{
+    grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+    gap:12px;flex-wrap:wrap;margin-top:4px;
+  }
+  .spark-toggle-label{
+    display:inline-flex;align-items:center;gap:8px;font-size:var(--text-sm);color:var(--paper);cursor:pointer;
+  }
+  .st-pending{color:var(--gold);border-color:rgba(216,173,66,.5)}
+  .st-shortlisted{color:var(--cyan);border-color:rgba(63,224,208,.5)}
+  .st-confirmed{color:var(--arcane);border-color:rgba(212,109,75,.55)}
+  .st-past{color:var(--lead-ink);border-color:var(--line)}
+  #sparkTableWrap{
+    width:100%;max-width:100%;overflow-x:auto;
+    -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+  }
+  .spark-modal{width:min(540px,100%)}
+  .spark-modal .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  .spark-modal .form-grid .full{grid-column:1/-1}
+  .spark-modal .field{margin:0}
+  .spark-modal label{display:block;font-size:12px;color:var(--ash);margin-bottom:5px}
+
   @media (max-width:640px){
     .admin-wrap{
       padding:22px max(16px, env(safe-area-inset-right)) 56px max(16px, env(safe-area-inset-left));
     }
     .filter-bar .spacer{display:none}
-    #tableWrap{overflow-x:visible}
+    #tableWrap,#sparkTableWrap{overflow-x:visible}
     table{min-width:0;display:block;margin-top:14px}
     thead{display:none}
     tbody{display:block}
@@ -214,6 +275,8 @@
     .row-actions{flex-direction:row;flex-wrap:wrap}
     .row-actions .btn{flex:1 1 auto}
     .credential .grid{gap:16px}
+    .spark-config-grid,.spark-modal .form-grid{grid-template-columns:1fr}
+    .spark-config-grid .span-2,.spark-config-grid .span-3{grid-column:auto}
   }
 </style>
 <link rel="stylesheet" href="css/nature-theme.css">
@@ -224,8 +287,8 @@
 <header class="subpage-header"><a class="subpage-brand" href="index.html" aria-label="赛博法师首页"><img src="assets/brand/logo.svg" width="230" height="33" alt="赛博法师 CYBER CASTERS"></a><span class="subpage-location">ORGANIZERS / 组织者</span><div class="subpage-actions"><div class="language-switch" role="group" aria-label="语言 / Language" data-no-i18n=""><button type="button" data-language="zh" lang="zh-CN" aria-pressed="true">中文</button><span aria-hidden="true">/</span><button type="button" data-language="en" lang="en" aria-pressed="false">EN</button></div><a href="index.html#top" class="subpage-home">返回首页 ↗</a><button type="button" class="subpage-theme" data-theme-toggle="" aria-label="切换明暗主题"><span data-theme-icon="" aria-hidden="true">☾</span></button><a class="subpage-cta" href="login.html">成员登录 ↗</a></div></header>
 <div class="admin-wrap">
 <p class="page-eyebrow">ORGANIZERS / COMMUNITY CARE</p>
-  <h1 class="admin-title">报名审批</h1>
-  <p class="muted" style="font-size:var(--text-base);line-height:var(--leading-body)">使用管理员账号登录后审批报名。<strong style="color:var(--paper);font-weight:600">批准</strong>会生成一次性通行码；用<strong style="color:var(--paper);font-weight:600">权限</strong>勾选可读的期次纪要（勾选任一期次即可查看使用心得）。通行码仅出现一次，请立刻私下发给申请人。</p>
+  <h1 class="admin-title">组织者工作台</h1>
+  <p class="muted" style="font-size:var(--text-base);line-height:var(--leading-body)">使用管理员账号登录后，可审批报名发放一次性通行码、配置期次权限，并审核每期「引玉人」提案、控制首页议题墙上墙展示与导出 CSV。</p>
 
   <div id="loginPanel" class="login-card" hidden="">
     <h2>管理员登录</h2>
@@ -250,24 +313,91 @@
       <button class="btn btn-ghost" type="button" id="logoutBtn" style="padding:8px 14px;font-size:var(--text-xs)">退出</button>
     </div>
 
-    <div class="toolbar">
-      <div class="field">
-        <label>搜索</label>
-        <input id="q" placeholder="称呼 / 登录名 / 地点 / 方向" autocomplete="off">
+    <div class="admin-tabs" role="tablist" aria-label="后台板块切换">
+      <button class="admin-tab" type="button" role="tab" aria-selected="true" data-admin-tab="applications">报名审批</button>
+      <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="sparks">引玉人征集 <span class="tab-badge" id="sparkPendingBadge"></span></button>
+    </div>
+
+    <section id="appsTabPanel">
+      <div class="toolbar">
+        <div class="field">
+          <label>搜索</label>
+          <input id="q" placeholder="称呼 / 登录名 / 地点 / 方向" autocomplete="off">
+        </div>
+        <button class="btn btn-primary" id="loadBtn" type="button">刷新列表</button>
       </div>
-      <button class="btn btn-primary" id="loadBtn" type="button">刷新列表</button>
-    </div>
 
-    <div class="filter-bar" id="filterBar">
-      <button class="chip" type="button" data-status="" aria-pressed="true">全部</button>
-      <button class="chip" type="button" data-status="approved" aria-pressed="false">已通过</button>
-      <button class="chip" type="button" data-status="rejected" aria-pressed="false">已驳回</button>
-      <span class="spacer"></span>
-      <button class="chip" type="button" id="csvBtn">导出 CSV</button>
-    </div>
+      <div class="filter-bar" id="filterBar">
+        <button class="chip" type="button" data-status="" aria-pressed="true">全部</button>
+        <button class="chip" type="button" data-status="approved" aria-pressed="false">已通过</button>
+        <button class="chip" type="button" data-status="rejected" aria-pressed="false">已驳回</button>
+        <span class="spacer"></span>
+        <button class="chip" type="button" id="csvBtn">导出 CSV</button>
+      </div>
 
-    <div id="credential"></div>
-    <div id="tableWrap"></div>
+      <div id="credential"></div>
+      <div id="tableWrap"></div>
+    </section>
+
+    <section id="sparksTabPanel" hidden="">
+      <details class="spark-config-box" id="sparkConfigBox">
+        <summary>
+          <span>当期引玉人征集配置（首页进度与开关）</span>
+          <span class="muted" id="sparkConfigSummary">第四期 · 征集中</span>
+        </summary>
+        <form class="spark-config-grid" id="sparkConfigForm">
+          <div class="field">
+            <label for="cfgIssue">当前期次</label>
+            <input id="cfgIssue" name="issue" maxlength="30" placeholder="如：第四期">
+          </div>
+          <div class="field">
+            <label for="cfgTarget">目标引玉人名额</label>
+            <input id="cfgTarget" name="targetCount" type="number" min="1" max="10" value="2">
+          </div>
+          <div class="field">
+            <label for="cfgDeadline">时间/截止说明（选填）</label>
+            <input id="cfgDeadline" name="deadline" maxlength="60" placeholder="如：预计本月下旬举办">
+          </div>
+          <div class="field span-3">
+            <label for="cfgTitle">征集卡片标题</label>
+            <input id="cfgTitle" name="title" maxlength="80" placeholder="第四期 · 引玉人征集中">
+          </div>
+          <div class="field span-3">
+            <label for="cfgSubtitle">首页引导说明</label>
+            <textarea id="cfgSubtitle" name="subtitle" rows="2" maxlength="240"></textarea>
+          </div>
+          <div class="spark-config-actions">
+            <label class="spark-toggle-label">
+              <input type="checkbox" id="cfgOpen" name="open" checked="">
+              <span>开放首页公开提交</span>
+            </label>
+            <button class="btn btn-primary" type="submit" id="cfgSaveBtn">保存配置</button>
+          </div>
+        </form>
+      </details>
+
+      <div class="toolbar">
+        <div class="field">
+          <label>搜索引玉人</label>
+          <input id="sparkQ" placeholder="引玉人 / 推荐人 / 主题 / 期次 / 联系方式" autocomplete="off">
+        </div>
+        <button class="btn btn-ghost" id="sparkCreateBtn" type="button">＋ 手动录入</button>
+        <button class="btn btn-primary" id="sparkLoadBtn" type="button">刷新列表</button>
+      </div>
+
+      <div class="filter-bar" id="sparkFilterBar">
+        <button class="chip" type="button" data-spark-status="" aria-pressed="true">全部</button>
+        <button class="chip" type="button" data-spark-status="pending" aria-pressed="false">待审核</button>
+        <button class="chip" type="button" data-spark-status="shortlisted" aria-pressed="false">上墙候选</button>
+        <button class="chip" type="button" data-spark-status="confirmed" aria-pressed="false">已确认</button>
+        <button class="chip" type="button" data-spark-status="past" aria-pressed="false">往期</button>
+        <button class="chip" type="button" data-spark-status="rejected" aria-pressed="false">暂不采纳</button>
+        <span class="spacer"></span>
+        <button class="chip" type="button" id="sparkCsvBtn">导出引玉人 CSV</button>
+      </div>
+
+      <div id="sparkTableWrap"></div>
+    </section>
   </div>
 
   <div class="form-msg" id="msg" aria-live="polite"></div>
@@ -283,6 +413,84 @@
       <button type="button" class="btn btn-ghost" id="permCancel">取消</button>
       <button type="button" class="btn btn-primary" id="permSave">保存权限</button>
     </div>
+  </div>
+</div>
+
+<div class="perm-backdrop" id="sparkModalBackdrop" hidden="">
+  <div class="perm-modal spark-modal" role="dialog" aria-modal="true" aria-labelledby="sparkModalTitle">
+    <h3 id="sparkModalTitle">录入引玉人</h3>
+    <p class="sub" id="sparkModalSub">可手动录入已确认或往期引玉人，或在上墙前微调标题、说明与状态。</p>
+    <form id="sparkModalForm">
+      <div class="form-grid">
+        <div class="field">
+          <label for="smIssue">期次</label>
+          <input id="smIssue" name="issue" maxlength="30" required="" placeholder="如：第四期">
+        </div>
+        <div class="field">
+          <label for="smStatus">状态</label>
+          <select id="smStatus" name="status">
+            <option value="pending">待审核</option>
+            <option value="shortlisted">上墙候选（公开可附议）</option>
+            <option value="confirmed">已确认（当期引玉人）</option>
+            <option value="past">往期引玉人</option>
+            <option value="rejected">暂不采纳</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="smSpeaker">引玉人称呼</label>
+          <input id="smSpeaker" name="speakerName" maxlength="40" required="">
+        </div>
+        <div class="field">
+          <label for="smContact">联系方式（仅后台可见）</label>
+          <input id="smContact" name="contact" maxlength="80">
+        </div>
+        <div class="field">
+          <label for="smMode">来源方式</label>
+          <select id="smMode" name="mode">
+            <option value="self">自荐</option>
+            <option value="nominate">推荐他人</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="smRecommender">推荐人（选填）</label>
+          <input id="smRecommender" name="recommenderName" maxlength="40">
+        </div>
+        <div class="field full">
+          <label for="smTopic">拟抛主题</label>
+          <input id="smTopic" name="topic" maxlength="120" required="">
+        </div>
+        <div class="field full">
+          <label for="smSummary">应用场景 / 简要说明（公开展示）</label>
+          <textarea id="smSummary" name="summary" rows="3" maxlength="1000"></textarea>
+        </div>
+        <div class="field">
+          <label for="smFormat">分享形式</label>
+          <select id="smFormat" name="format">
+            <option value="live-demo">现场演示</option>
+            <option value="case-walkthrough">案例拆解</option>
+            <option value="problem-clinic">难题共诊</option>
+            <option value="flexible">形式灵活</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="smDuration">预计时长</label>
+          <select id="smDuration" name="duration">
+            <option value="15分钟">15分钟</option>
+            <option value="20分钟">20分钟</option>
+            <option value="30分钟">30分钟</option>
+            <option value="时间灵活">时间灵活</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label for="smNote">管理员备注（仅后台可见）</label>
+          <input id="smNote" name="adminNote" maxlength="300" placeholder="内部沟通记录、排期备注等">
+        </div>
+      </div>
+      <div class="perm-actions">
+        <button type="button" class="btn btn-ghost" id="sparkModalCancel">取消</button>
+        <button type="submit" class="btn btn-primary" id="sparkModalSave">保存</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -325,6 +533,8 @@ function showGate(loggedIn, username) {
   if (!loggedIn) {
     tableWrap.innerHTML = "";
     credentialBox.innerHTML = "";
+    const sw = document.getElementById("sparkTableWrap");
+    if (sw) sw.innerHTML = "";
   }
 }
 
@@ -346,8 +556,11 @@ async function refreshAuth() {
   try {
     const me = await CC.api("/api/admin/me");
     showGate(me.auth, me.admin && me.admin.username);
-    if (me.auth) await load();
-    else setMsg("");
+    if (me.auth) {
+      await loadActiveTab();
+    } else {
+      setMsg("");
+    }
   } catch (err) {
     showGate(false);
     setMsg(err.message, "err");
@@ -532,7 +745,7 @@ loginForm.addEventListener("submit", async (e) => {
     document.getElementById("adminPass").value = "";
     showGate(true, data.admin && data.admin.username);
     setMsg("登录成功", "ok");
-    await load();
+    await loadActiveTab();
   } catch (err) {
     setMsg(err.message, "err");
   } finally {
@@ -612,6 +825,326 @@ document.getElementById("csvBtn").addEventListener("click", async () => {
     const a = document.createElement("a");
     a.href = url;
     a.download = `报名表-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    setMsg(err.message, "err");
+  }
+});
+
+/* ── 引玉人征集审核、配置与导出 ── */
+const appsTabPanel = document.getElementById("appsTabPanel");
+const sparksTabPanel = document.getElementById("sparksTabPanel");
+const sparkTableWrap = document.getElementById("sparkTableWrap");
+const sparkFilterBar = document.getElementById("sparkFilterBar");
+const sparkQInput = document.getElementById("sparkQ");
+const sparkPendingBadge = document.getElementById("sparkPendingBadge");
+const sparkConfigForm = document.getElementById("sparkConfigForm");
+const sparkConfigSummary = document.getElementById("sparkConfigSummary");
+const sparkModalBackdrop = document.getElementById("sparkModalBackdrop");
+const sparkModalForm = document.getElementById("sparkModalForm");
+
+let activeTab = location.hash === "#sparks" ? "sparks" : "applications";
+let sparkStatus = "";
+let sparksById = {};
+let currentSparkConfig = { issue: "第四期", title: "第四期 · 引玉人征集中", subtitle: "", targetCount: 2, open: true, deadline: "" };
+let editingSparkId = null;
+
+const SPARK_STATUS_LABELS = {
+  pending: "待审核",
+  shortlisted: "上墙候选",
+  confirmed: "已确认",
+  past: "往期",
+  rejected: "暂不采纳"
+};
+const SPARK_FORMAT_LABELS = {
+  "live-demo": "现场演示",
+  "case-walkthrough": "案例拆解",
+  "problem-clinic": "难题共诊",
+  flexible: "形式灵活"
+};
+
+function setAdminTab(tab) {
+  activeTab = tab === "sparks" ? "sparks" : "applications";
+  document.querySelectorAll("[data-admin-tab]").forEach(btn => {
+    btn.setAttribute("aria-selected", String(btn.dataset.adminTab === activeTab));
+  });
+  appsTabPanel.hidden = activeTab !== "applications";
+  sparksTabPanel.hidden = activeTab !== "sparks";
+  if (authed) {
+    if (activeTab === "sparks") loadSparks();
+    else load();
+  }
+}
+
+document.querySelectorAll("[data-admin-tab]").forEach(btn => {
+  btn.addEventListener("click", () => setAdminTab(btn.dataset.adminTab));
+});
+
+async function loadActiveTab() {
+  if (activeTab === "sparks") {
+    setAdminTab("sparks");
+  } else {
+    setAdminTab("applications");
+    loadSparks({ quiet: true });
+  }
+}
+
+function paintSparkConfig(cfg) {
+  if (!cfg) return;
+  currentSparkConfig = cfg;
+  document.getElementById("cfgIssue").value = cfg.issue || "第四期";
+  document.getElementById("cfgTarget").value = String(cfg.targetCount || 2);
+  document.getElementById("cfgDeadline").value = cfg.deadline || "";
+  document.getElementById("cfgTitle").value = cfg.title || "";
+  document.getElementById("cfgSubtitle").value = cfg.subtitle || "";
+  document.getElementById("cfgOpen").checked = cfg.open !== false;
+  sparkConfigSummary.textContent = `${cfg.issue || "第四期"} · ${cfg.open !== false ? "征集中" : "已暂停"} · 目标 ${cfg.targetCount || 2} 位`;
+}
+
+async function loadSparks(opts = {}) {
+  if (!authed) return;
+  if (!opts.quiet) setMsg("加载引玉人列表中…");
+  const params = new URLSearchParams();
+  if (sparkStatus) params.set("status", sparkStatus);
+  if (sparkQInput.value.trim()) params.set("q", sparkQInput.value.trim());
+
+  try {
+    const data = await CC.api("/api/admin/sparks?" + params);
+    const c = data.counts || {};
+    sparkPendingBadge.textContent = c.pending ? String(c.pending) : "";
+    if (data.config) paintSparkConfig(data.config);
+    if (!opts.quiet) {
+      setMsg(
+        `共 ${c.all || 0} 条引玉人记录　·　待审核 ${c.pending || 0}　上墙候选 ${c.shortlisted || 0}　已确认 ${c.confirmed || 0}　往期 ${c.past || 0}`
+      );
+      renderSparks(data.sparks || []);
+    }
+    CC.I18n?.refresh();
+  } catch (err) {
+    if (err.status === 403) {
+      showGate(false);
+      setMsg("登录已失效，请重新登录", "err");
+      return;
+    }
+    if (!opts.quiet) {
+      setMsg(err.message, "err");
+      sparkTableWrap.innerHTML = "";
+    }
+  }
+}
+
+function renderSparks(rows) {
+  sparksById = {};
+  rows.forEach(s => { sparksById[s.id] = s; });
+  if (!rows.length) {
+    sparkTableWrap.innerHTML = "<p class='muted' style='margin-top:18px'>该筛选下暂无引玉人记录</p>";
+    return;
+  }
+  sparkTableWrap.innerHTML = `
+    <table>
+      <thead><tr>
+        <th>提交时间</th><th>引玉人 / 联系</th><th>议题与内容</th><th>状态 / 附议</th><th>操作</th>
+      </tr></thead>
+      <tbody>
+        ${rows.map(s => `
+          <tr>
+            <td class="muted" data-label="提交时间">${esc(fmtTime(s.createdAt))}</td>
+            <td data-label="引玉人 / 联系">
+              <strong data-no-i18n style="color:var(--paper)">${esc(s.speakerName)}</strong>
+              <span class="intent-join ${s.mode === "nominate" ? "no" : "yes"}" style="margin-left:6px">${s.mode === "nominate" ? "推荐他人" : "自荐"}</span>
+              ${s.recommenderName ? `<br><span class="muted">推荐人：<span data-no-i18n>${esc(s.recommenderName)}</span></span>` : ""}
+              ${s.contact ? `<br><span data-no-i18n class="mono">${esc(s.contact)}</span>` : ""}
+            </td>
+            <td data-label="议题与内容">
+              <div class="intent-block">
+                <div class="line">
+                  <span class="intent-join yes">${esc(s.issue || "—")}</span>
+                  <strong data-no-i18n>${esc(s.topic)}</strong>
+                </div>
+                ${s.summary ? `<div class="line muted"><span data-no-i18n>${esc(s.summary)}</span></div>` : ""}
+                <div class="line muted">${esc(SPARK_FORMAT_LABELS[s.format] || "形式灵活")} · ${esc(s.duration || "20分钟")}</div>
+                ${s.supportNeeded ? `<div class="line muted">所需配合：<span data-no-i18n>${esc(s.supportNeeded)}</span></div>` : ""}
+                ${s.adminNote ? `<div class="line muted">备注：<span data-no-i18n>${esc(s.adminNote)}</span></div>` : ""}
+              </div>
+            </td>
+            <td data-label="状态 / 附议">
+              <span class="status-pill st-${esc(s.status)}">${esc(SPARK_STATUS_LABELS[s.status] || s.status)}</span>
+              <br><span class="muted" style="display:inline-block;margin-top:6px">✦ ${Number(s.votes || 0)} 人附议</span>
+            </td>
+            <td data-label="操作">
+              <div class="row-actions">
+                ${s.status !== "shortlisted"
+                  ? `<button class="btn btn-primary" data-spark-act="shortlisted" data-id="${esc(s.id)}">上墙候选</button>` : ""}
+                ${s.status !== "confirmed"
+                  ? `<button class="btn btn-ghost" data-spark-act="confirmed" data-id="${esc(s.id)}">确认为引玉人</button>` : ""}
+                ${s.status !== "past"
+                  ? `<button class="btn btn-ghost" data-spark-act="past" data-id="${esc(s.id)}">归档往期</button>` : ""}
+                ${s.status !== "rejected"
+                  ? `<button class="btn btn-ghost" data-spark-act="rejected" data-id="${esc(s.id)}">暂不采纳</button>` : ""}
+                <button class="btn btn-ghost" data-spark-act="edit" data-id="${esc(s.id)}">编辑</button>
+                <button class="btn btn-ghost" data-spark-act="delete" data-id="${esc(s.id)}">删除</button>
+              </div>
+            </td>
+          </tr>`).join("")}
+      </tbody>
+    </table>`;
+}
+
+function openSparkModal(existing) {
+  editingSparkId = existing ? existing.id : null;
+  document.getElementById("sparkModalTitle").textContent = existing ? "编辑引玉人记录" : "手动录入引玉人";
+  document.getElementById("smIssue").value = (existing && existing.issue) || currentSparkConfig.issue || "第四期";
+  document.getElementById("smStatus").value = (existing && existing.status) || "confirmed";
+  document.getElementById("smSpeaker").value = (existing && existing.speakerName) || "";
+  document.getElementById("smContact").value = (existing && existing.contact) || "";
+  document.getElementById("smMode").value = (existing && existing.mode) || "self";
+  document.getElementById("smRecommender").value = (existing && existing.recommenderName) || "";
+  document.getElementById("smTopic").value = (existing && existing.topic) || "";
+  document.getElementById("smSummary").value = (existing && existing.summary) || "";
+  document.getElementById("smFormat").value = (existing && existing.format) || "live-demo";
+  document.getElementById("smDuration").value = (existing && existing.duration) || "20分钟";
+  document.getElementById("smNote").value = (existing && existing.adminNote) || "";
+  sparkModalBackdrop.hidden = false;
+  CC.I18n?.refresh();
+}
+
+function closeSparkModal() {
+  editingSparkId = null;
+  sparkModalBackdrop.hidden = true;
+}
+
+sparkConfigForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("cfgSaveBtn");
+  btn.disabled = true;
+  try {
+    const res = await CC.api("/api/admin/sparks/config", {
+      method: "POST",
+      body: JSON.stringify({
+        issue: document.getElementById("cfgIssue").value.trim(),
+        targetCount: Number(document.getElementById("cfgTarget").value) || 2,
+        deadline: document.getElementById("cfgDeadline").value.trim(),
+        title: document.getElementById("cfgTitle").value.trim(),
+        subtitle: document.getElementById("cfgSubtitle").value.trim(),
+        open: document.getElementById("cfgOpen").checked
+      })
+    });
+    paintSparkConfig(res.config);
+    setMsg("当期引玉人征集配置已保存，首页即时生效", "ok");
+  } catch (err) {
+    setMsg(err.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+sparkTableWrap.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-spark-act]");
+  if (!btn) return;
+  const act = btn.dataset.sparkAct;
+  const id = btn.dataset.id;
+  if (act === "edit") {
+    const row = sparksById[id];
+    if (row) openSparkModal(row);
+    return;
+  }
+  if (act === "delete") {
+    if (!confirm(CC.I18n?.t("确定永久删除这条引玉人记录？") || "确定永久删除这条引玉人记录？")) return;
+    btn.disabled = true;
+    try {
+      await CC.api(`/api/admin/sparks/${encodeURIComponent(id)}`, { method: "DELETE" });
+      setMsg("已删除该引玉人记录", "ok");
+      await loadSparks();
+    } catch (err) {
+      setMsg(err.message, "err");
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
+  btn.disabled = true;
+  try {
+    await CC.api(`/api/admin/sparks/${encodeURIComponent(id)}/status`, {
+      method: "POST",
+      body: JSON.stringify({ status: act })
+    });
+    setMsg(`已更新状态为「${SPARK_STATUS_LABELS[act] || act}」`, "ok");
+    await loadSparks();
+  } catch (err) {
+    setMsg(err.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+sparkFilterBar.addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip[data-spark-status]");
+  if (!chip) return;
+  sparkStatus = chip.dataset.sparkStatus;
+  sparkFilterBar.querySelectorAll(".chip[data-spark-status]").forEach(c => {
+    c.setAttribute("aria-pressed", String(c === chip));
+  });
+  loadSparks();
+});
+
+document.getElementById("sparkCreateBtn").addEventListener("click", () => openSparkModal(null));
+document.getElementById("sparkLoadBtn").addEventListener("click", () => loadSparks());
+sparkQInput.addEventListener("keydown", e => { if (e.key === "Enter") loadSparks(); });
+
+document.getElementById("sparkModalCancel").addEventListener("click", closeSparkModal);
+sparkModalBackdrop.addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) closeSparkModal();
+});
+
+sparkModalForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const saveBtn = document.getElementById("sparkModalSave");
+  saveBtn.disabled = true;
+  const payload = {
+    issue: document.getElementById("smIssue").value.trim(),
+    status: document.getElementById("smStatus").value,
+    speakerName: document.getElementById("smSpeaker").value.trim(),
+    contact: document.getElementById("smContact").value.trim(),
+    mode: document.getElementById("smMode").value,
+    recommenderName: document.getElementById("smRecommender").value.trim(),
+    topic: document.getElementById("smTopic").value.trim(),
+    summary: document.getElementById("smSummary").value.trim(),
+    format: document.getElementById("smFormat").value,
+    duration: document.getElementById("smDuration").value,
+    adminNote: document.getElementById("smNote").value.trim()
+  };
+  try {
+    if (editingSparkId) {
+      await CC.api(`/api/admin/sparks/${encodeURIComponent(editingSparkId)}/status`, {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      setMsg("引玉人记录已更新", "ok");
+    } else {
+      await CC.api("/api/admin/sparks", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      setMsg("已录入新的引玉人记录", "ok");
+    }
+    closeSparkModal();
+    await loadSparks();
+  } catch (err) {
+    setMsg(err.message, "err");
+  } finally {
+    saveBtn.disabled = false;
+  }
+});
+
+document.getElementById("sparkCsvBtn").addEventListener("click", async () => {
+  try {
+    const res = await fetch("/api/admin/sparks.csv", { credentials: "same-origin" });
+    if (!res.ok) throw new Error("导出失败，请确认已登录");
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `引玉人征集-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   } catch (err) {

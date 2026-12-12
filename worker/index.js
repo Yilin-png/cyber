@@ -25,6 +25,20 @@ import {
 import { GATHERINGS, gatheringBodyHtml, localizedGathering } from "./gatherings.js";
 import { formatChinaTime } from "./time.js";
 import { parseIntent } from "./intent.js";
+import {
+  SPARK_STATUSES,
+  SPARK_FORMATS,
+  SPARK_DURATIONS,
+  SPARK_MODES,
+  normalizeSparkConfig,
+  hashVoterKey,
+  voteCountOf,
+  adminSpark,
+  buildPublicSparksPayload,
+  validatePublicSparkInput,
+  validateAdminSparkInput,
+  buildSparksCsv
+} from "./sparks.js";
 
 export { CyberStore };
 
@@ -953,6 +967,311 @@ app.post("/api/admin/users/:id/gatherings", async (c) => {
     throw e;
   }
   return c.json({ ok: true, user: userOut });
+});
+
+/* ── 每期活动「引玉人」征集：公开查询 / 提交 / 附议 ── */
+const sparkSubmitLimiter = limiter({
+  scope: "spark-submit",
+  windowMs: 60 * 60 * 1000,
+  max: 6,
+  message: "提交太频繁了，请稍后再试。如有补充，可直接联系组织者。"
+});
+
+const sparkVoteLimiter = limiter({
+  scope: "spark-vote",
+  windowMs: 10 * 60 * 1000,
+  max: 40,
+  message: "操作太频繁了，稍后再试吧。"
+});
+
+app.get("/api/sparks", async (c) => {
+  const db = await c.get("store").load();
+  const voterId = c.req.header("x-cc-voter") || c.req.query("voterId") || "";
+  const voterHash = hashVoterKey(voterId, clientIp(c));
+  return c.json(buildPublicSparksPayload(db, voterHash));
+});
+
+app.post("/api/sparks", sparkSubmitLimiter, async (c) => {
+  let body;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "无效请求" }, 400);
+  }
+
+  let rowId;
+  let mode;
+  try {
+    await mutate(c.get("store"), (db) => {
+      const checked = validatePublicSparkInput(body, db.sparkConfig);
+      if (checked.error) {
+        const err = new Error(checked.error);
+        err.code = "VAL";
+        err.status = checked.status || 400;
+        throw err;
+      }
+      const d = checked.data;
+      const dup = db.sparks.some(
+        (s) => s.status === "pending" && s.speakerName === d.speakerName && s.topic === d.topic
+      );
+      if (dup) {
+        const err = new Error("DUP");
+        err.code = "DUP";
+        throw err;
+      }
+      const now = new Date().toISOString();
+      const row = {
+        id: uid("spk_"),
+        ...d,
+        status: "pending",
+        votes: 0,
+        voterKeys: [],
+        createdAt: now,
+        updatedAt: now,
+        reviewedAt: null,
+        adminNote: "",
+        meta: {
+          ip: clientIp(c),
+          ua: safeText(c.req.header("user-agent"), 200)
+        }
+      };
+      rowId = row.id;
+      mode = d.mode;
+      db.sparks.push(row);
+    });
+  } catch (e) {
+    if (e && e.code === "VAL") return c.json({ error: e.message }, e.status || 400);
+    if (e && e.code === "DUP") return c.json({ error: "这条引玉人提案已在待审核队列中，无需重复提交。" }, 409);
+    throw e;
+  }
+
+  return c.json({
+    ok: true,
+    id: rowId,
+    message: mode === "nominate"
+      ? "推荐已收到！组织者会尽快联系确认，审核通过后该议题将展示在首页候选议题墙。"
+      : "自荐已收到！组织者会尽快联系确认，审核通过后你的议题将展示在首页候选议题墙供大家附议。"
+  });
+});
+
+app.post("/api/sparks/:id/vote", sparkVoteLimiter, async (c) => {
+  let body = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    /* empty body ok */
+  }
+  const voterId = (body && body.voterId) || c.req.header("x-cc-voter") || "";
+  const voterHash = hashVoterKey(voterId, clientIp(c));
+
+  let out;
+  try {
+    await mutate(c.get("store"), (db) => {
+      const row = db.sparks.find((s) => s.id === c.req.param("id"));
+      if (!row || row.status !== "shortlisted") {
+        const err = new Error("NF");
+        err.code = "NF";
+        throw err;
+      }
+      if (!Array.isArray(row.voterKeys)) row.voterKeys = [];
+      const idx = row.voterKeys.indexOf(voterHash);
+      let voted;
+      if (idx >= 0) {
+        row.voterKeys.splice(idx, 1);
+        voted = false;
+      } else {
+        row.voterKeys.push(voterHash);
+        voted = true;
+      }
+      row.votes = row.voterKeys.length;
+      out = { ok: true, id: row.id, votes: row.votes, voted };
+    });
+  } catch (e) {
+    if (e && e.code === "NF") return c.json({ error: "未找到该公开候选议题" }, 404);
+    throw e;
+  }
+  return c.json(out);
+});
+
+/* ── 管理端：引玉人征集审核、配置与导出 ── */
+app.get("/api/admin/sparks", async (c) => {
+  if (!requireAdmin(c)) return c.json({ error: "请先登录管理账号" }, 403);
+  const db = await c.get("store").load();
+  const status = safeText(c.req.query("status"), 20);
+  const q = safeText(c.req.query("q"), 60).toLowerCase();
+
+  let rows = db.sparks.slice().reverse();
+  if (SPARK_STATUSES.includes(status)) rows = rows.filter((s) => s.status === status);
+  if (q) {
+    rows = rows.filter((s) =>
+      `${s.speakerName} ${s.recommenderName || ""} ${s.contact || ""} ${s.issue || ""} ${s.topic || ""} ${s.summary || ""} ${s.adminNote || ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }
+
+  const counts = { all: db.sparks.length };
+  for (const s of SPARK_STATUSES) {
+    counts[s] = db.sparks.filter((x) => x.status === s).length;
+  }
+
+  return c.json({
+    sparks: rows.map(adminSpark),
+    counts,
+    config: normalizeSparkConfig(db.sparkConfig)
+  });
+});
+
+app.get("/api/admin/sparks.csv", async (c) => {
+  if (!requireAdmin(c)) return c.json({ error: "请先登录管理账号" }, 403);
+  const db = await c.get("store").load();
+  const csv = buildSparksCsv(db.sparks, formatChinaTime);
+  return new Response(csv, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="sparks-${Date.now()}.csv"`
+    }
+  });
+});
+
+app.post("/api/admin/sparks", async (c) => {
+  if (!requireAdmin(c)) return c.json({ error: "请先登录管理账号" }, 403);
+  let body;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "无效请求" }, 400);
+  }
+  let created;
+  try {
+    await mutate(c.get("store"), (db) => {
+      const checked = validateAdminSparkInput(body, db.sparkConfig);
+      if (checked.error) {
+        const err = new Error(checked.error);
+        err.code = "VAL";
+        err.status = checked.status || 400;
+        throw err;
+      }
+      const now = new Date().toISOString();
+      const row = {
+        id: uid("spk_"),
+        ...checked.data,
+        votes: 0,
+        voterKeys: [],
+        createdAt: now,
+        updatedAt: now,
+        reviewedAt: checked.data.status === "pending" ? null : now,
+        meta: { createdBy: c.get("session")?.adminUser || "admin" }
+      };
+      db.sparks.push(row);
+      created = adminSpark(row);
+    });
+  } catch (e) {
+    if (e && e.code === "VAL") return c.json({ error: e.message }, e.status || 400);
+    throw e;
+  }
+  return c.json({ ok: true, spark: created });
+});
+
+app.post("/api/admin/sparks/config", async (c) => {
+  if (!requireAdmin(c)) return c.json({ error: "请先登录管理账号" }, 403);
+  let body = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    /* empty ok */
+  }
+  let config;
+  await mutate(c.get("store"), (db) => {
+    db.sparkConfig = normalizeSparkConfig({
+      ...db.sparkConfig,
+      ...(body || {})
+    });
+    config = db.sparkConfig;
+  });
+  return c.json({ ok: true, config });
+});
+
+app.post("/api/admin/sparks/:id/status", async (c) => {
+  if (!requireAdmin(c)) return c.json({ error: "请先登录管理账号" }, 403);
+  let body = {};
+  try {
+    body = await c.req.json();
+  } catch {
+    /* empty ok */
+  }
+  let updated;
+  try {
+    await mutate(c.get("store"), (db) => {
+      const row = db.sparks.find((s) => s.id === c.req.param("id"));
+      if (!row) {
+        const err = new Error("NF");
+        err.code = "NF";
+        throw err;
+      }
+      if (body.status != null) {
+        const nextStatus = safeText(body.status, 20);
+        if (!SPARK_STATUSES.includes(nextStatus)) {
+          const err = new Error("无效状态");
+          err.code = "VAL";
+          throw err;
+        }
+        row.status = nextStatus;
+        row.reviewedAt = nextStatus === "pending" ? null : new Date().toISOString();
+      }
+      if (body.mode != null && SPARK_MODES.includes(safeText(body.mode, 20))) {
+        row.mode = safeText(body.mode, 20);
+      }
+      if (body.issue != null) row.issue = safeText(body.issue, 30) || row.issue;
+      if (body.speakerName != null) {
+        const v = safeText(body.speakerName, 40);
+        if (v) row.speakerName = v;
+      }
+      if (body.recommenderName != null) row.recommenderName = safeText(body.recommenderName, 40);
+      if (body.contact != null) row.contact = safeText(body.contact, 80);
+      if (body.topic != null) {
+        const v = safeText(body.topic, 120);
+        if (v) row.topic = v;
+      }
+      if (body.summary != null) row.summary = safeText(body.summary, 1000);
+      if (body.format != null && SPARK_FORMATS.includes(safeText(body.format, 30))) {
+        row.format = safeText(body.format, 30);
+      }
+      if (body.duration != null && SPARK_DURATIONS.includes(safeText(body.duration, 20))) {
+        row.duration = safeText(body.duration, 20);
+      }
+      if (body.supportNeeded != null) row.supportNeeded = safeText(body.supportNeeded, 300);
+      if (body.adminNote != null) row.adminNote = safeText(body.adminNote, 300);
+
+      row.votes = voteCountOf(row);
+      row.updatedAt = new Date().toISOString();
+      updated = adminSpark(row);
+    });
+  } catch (e) {
+    if (e && e.code === "NF") return c.json({ error: "未找到该引玉人记录" }, 404);
+    if (e && e.code === "VAL") return c.json({ error: e.message }, 400);
+    throw e;
+  }
+  return c.json({ ok: true, spark: updated });
+});
+
+app.delete("/api/admin/sparks/:id", async (c) => {
+  if (!requireAdmin(c)) return c.json({ error: "请先登录管理账号" }, 403);
+  try {
+    await mutate(c.get("store"), (db) => {
+      const idx = db.sparks.findIndex((s) => s.id === c.req.param("id"));
+      if (idx < 0) {
+        const err = new Error("NF");
+        err.code = "NF";
+        throw err;
+      }
+      db.sparks.splice(idx, 1);
+    });
+  } catch (e) {
+    if (e && e.code === "NF") return c.json({ error: "未找到该引玉人记录" }, 404);
+    throw e;
+  }
+  return c.json({ ok: true });
 });
 
 app.notFound(async (c) => {

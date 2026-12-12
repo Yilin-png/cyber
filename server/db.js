@@ -8,11 +8,15 @@ const DATA_DIR = process.env.DATA_DIR
   : path.join(__dirname, "data");
 const DB_PATH = path.join(DATA_DIR, "db.json");
 
+const { defaultSparkConfig, normalizeSparkConfig } = require("./sparks");
+
 function emptyDb() {
   return {
     applications: [],
     users: [],
     comments: [],
+    sparks: [],
+    sparkConfig: defaultSparkConfig(),
     sessions: {}
   };
 }
@@ -40,6 +44,8 @@ function load() {
     return db;
   }
   const db = { ...emptyDb(), ...JSON.parse(fs.readFileSync(DB_PATH, "utf8")) };
+  if (!Array.isArray(db.sparks)) db.sparks = [];
+  db.sparkConfig = normalizeSparkConfig(db.sparkConfig);
   if (migrate(db)) save(db);
   return db;
 }

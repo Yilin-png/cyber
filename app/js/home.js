@@ -263,6 +263,7 @@
       .querySelector(".dialog-close")
       .addEventListener("click", () => dialog.close());
     dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
       const r = dialog.getBoundingClientRect();
       if (
         event.clientX < r.left ||
@@ -355,12 +356,14 @@
   }
   refreshArchive();
 
+  let currentMemberName = "";
   let authGeneration = 0;
   async function refreshAuth() {
     const generation = ++authGeneration;
     try {
       const me = await CC.authMe();
       if (generation !== authGeneration) return;
+      currentMemberName = me.auth && me.user && !me.user.isAdmin ? (me.user.name || "") : "";
       const member =
         me.auth &&
         (me.admin || me.user?.isAdmin || me.user?.gatherings?.length);
@@ -415,9 +418,465 @@
     }
   }
   refreshAuth();
+
+  /* ── 每期活动「引玉人」征集、名单与公开候选议题墙 ── */
+  const yinyuBoard = $("#yinyu");
+  const yinyuDialog = $("#yinyu-dialog");
+  const yinyuForm = $("#yinyu-form");
+  const FORMAT_LABELS = {
+    "live-demo": "现场演示",
+    "case-walkthrough": "案例拆解",
+    "problem-clinic": "难题共诊",
+    flexible: "形式灵活",
+  };
+  const DEFAULT_SPARK_DATA = {
+    config: {
+      issue: "第四期",
+      title: "第四期 · 引玉人征集中",
+      subtitle:
+        "每期邀请 1–2 位领衔分享人，带一个真实 AI 实践案例或待解难题开场，抛砖引玉，开启全场深度交流。",
+      targetCount: 2,
+      open: true,
+      deadline: "",
+    },
+    stats: {
+      confirmedCount: 0,
+      currentConfirmedCount: 0,
+      shortlistedCount: 0,
+      pastCount: 0,
+      targetCount: 2,
+    },
+    confirmed: [],
+    shortlisted: [],
+    past: [],
+  };
+
+  let sparkData = DEFAULT_SPARK_DATA;
+  let rosterTab = "confirmed";
+  let topicSort = "hot";
+  let yinyuMode = "self";
+  let autoFilledField = null;
+
+  function getVoterId() {
+    const key = "cc-spark-voter";
+    try {
+      let id = localStorage.getItem(key);
+      if (id && id.length >= 8) return id;
+      id =
+        (window.crypto && crypto.randomUUID && crypto.randomUUID()) ||
+        "v-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(key, id);
+      return id;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function nextIssueGuess(currentIssue) {
+    const cnNums = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+    const m = String(currentIssue || "").match(/^第([一二三四五六七八九])期$/);
+    if (m) {
+      const idx = cnNums.indexOf(m[1]);
+      if (idx >= 0 && idx + 1 < cnNums.length) return `第${cnNums[idx + 1]}期`;
+    }
+    const n = String(currentIssue || "").match(/^第(\d+)期$/);
+    if (n) return `第${Number(n[1]) + 1}期`;
+    return "下一期";
+  }
+
+  function syncIssueSelect(issue) {
+    const sel = $("#yinyu-issue");
+    if (!sel) return;
+    const prev = sel.value;
+    const cur = issue || "第四期";
+    const nxt = nextIssueGuess(cur);
+    const options = [
+      { value: cur, label: cur },
+      { value: nxt, label: nxt },
+      { value: "时间灵活", label: "后续任意一期（时间灵活）" },
+    ];
+    sel.innerHTML = options
+      .map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`)
+      .join("");
+    if (prev && options.some((o) => o.value === prev)) sel.value = prev;
+  }
+
+  function renderYinyuProgress() {
+    if (!yinyuBoard) return;
+    const cfg = sparkData.config || DEFAULT_SPARK_DATA.config;
+    const st = sparkData.stats || DEFAULT_SPARK_DATA.stats;
+    const target = Math.max(1, Number(cfg.targetCount) || 2);
+    const curConfirmed = Number(st.currentConfirmedCount ?? st.confirmedCount ?? 0);
+    const pct = Math.min(100, Math.round((curConfirmed / target) * 100));
+
+    const badge = $("#yinyu-status-badge");
+    if (badge) {
+      badge.textContent = cfg.open
+        ? curConfirmed >= target
+          ? `${cfg.issue} · 席位已满（仍可投递下期）`
+          : `${cfg.issue} · 征集中`
+        : `${cfg.issue} · 暂未开放`;
+      badge.classList.toggle("is-closed", !cfg.open);
+    }
+    const titleEl = $("#yinyu-campaign-title");
+    if (titleEl) titleEl.textContent = cfg.title || `${cfg.issue} · 引玉人征集中`;
+    const subEl = $("#yinyu-subtitle");
+    if (subEl && cfg.subtitle) subEl.textContent = cfg.subtitle;
+    const ratioEl = $("#yinyu-progress-ratio");
+    if (ratioEl) ratioEl.textContent = `已确认 ${curConfirmed} / ${target} 位`;
+    const fillEl = $("#yinyu-meter-fill");
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    const metaEl = $("#yinyu-progress-meta");
+    if (metaEl) {
+      metaEl.textContent = `当前 ${st.shortlistedCount || 0} 个公开候选议题 · 经组织者审核后上墙供大家附议`;
+    }
+    const dlEl = $("#yinyu-deadline");
+    if (dlEl) {
+      if (cfg.deadline) {
+        dlEl.hidden = false;
+        dlEl.textContent = `时间说明：${cfg.deadline}`;
+      } else {
+        dlEl.hidden = true;
+      }
+    }
+    all("[data-yinyu-open]").forEach((btn) => {
+      btn.disabled = !cfg.open;
+    });
+    syncIssueSelect(cfg.issue);
+  }
+
+  function renderYinyuRoster() {
+    const listEl = $("#yinyu-roster-list");
+    if (!listEl) return;
+    const confirmed = sparkData.confirmed || [];
+    const past = sparkData.past || [];
+    const cfg = sparkData.config || DEFAULT_SPARK_DATA.config;
+
+    const cCount = $("#yinyu-confirmed-count");
+    const pCount = $("#yinyu-past-count");
+    if (cCount) cCount.textContent = String(confirmed.length);
+    if (pCount) pCount.textContent = String(past.length);
+
+    all("[data-yinyu-roster]").forEach((btn) => {
+      btn.setAttribute("aria-selected", String(btn.dataset.yinyuRoster === rosterTab));
+    });
+
+    const items = rosterTab === "past" ? past : confirmed;
+    if (!items.length) {
+      if (rosterTab === "past") {
+        listEl.innerHTML = `
+          <div class="yinyu-empty">
+            <div>
+              <strong>往期引玉人档案整理中</strong>
+              <p>往期活动的引玉人名单与主题由组织者在后台核对授权后陆续归档展示。</p>
+            </div>
+          </div>`;
+      } else {
+        listEl.innerHTML = `
+          <div class="yinyu-empty">
+            <div>
+              <strong>${esc(cfg.issue)}引玉人席位虚位以待</strong>
+              <p>目前正在征集本期领衔分享人。带上一个你亲自试过的 AI 方案或真实卡点，开启这一期的交流。</p>
+            </div>
+            ${cfg.open ? '<button type="button" class="yinyu-ghost-btn" data-yinyu-open="self">成为本期第一位引玉人 ↗</button>' : ""}
+          </div>`;
+      }
+      CC.I18n?.refresh();
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map(
+        (s) => `
+          <article class="yinyu-roster-card">
+            <div class="yinyu-roster-top">
+              <span class="yinyu-chip accent">${esc(s.issue || cfg.issue)}</span>
+              <span class="yinyu-chip">${esc(FORMAT_LABELS[s.format] || "形式灵活")}</span>
+            </div>
+            <h5 data-no-i18n>${esc(s.topic)}</h5>
+            <p data-no-i18n>${esc(s.summary)}</p>
+            <div class="yinyu-roster-foot">
+              <span>引玉人：<strong data-no-i18n>${esc(s.speakerName)}</strong></span>
+              <span>预计 ${esc(s.duration || "20分钟")}</span>
+              ${s.votes ? `<span>✦ ${s.votes} 人附议</span>` : ""}
+            </div>
+          </article>`,
+      )
+      .join("");
+    CC.I18n?.refresh();
+  }
+
+  function renderYinyuWall() {
+    const listEl = $("#yinyu-topic-list");
+    if (!listEl) return;
+    const cfg = sparkData.config || DEFAULT_SPARK_DATA.config;
+    all("[data-yinyu-sort]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.yinyuSort === topicSort));
+    });
+
+    const items = [...(sparkData.shortlisted || [])];
+    if (topicSort === "new") {
+      items.sort((a, b) =>
+        String(b.reviewedAt || b.createdAt || "").localeCompare(
+          String(a.reviewedAt || a.createdAt || ""),
+        ),
+      );
+    } else {
+      items.sort(
+        (a, b) =>
+          (Number(b.votes || 0) - Number(a.votes || 0)) ||
+          String(b.createdAt || "").localeCompare(String(a.createdAt || "")),
+      );
+    }
+
+    if (!items.length) {
+      listEl.innerHTML = `
+        <div class="yinyu-empty">
+          <div>
+            <strong>候选议题墙正在等待第一块“砖”</strong>
+            <p>无论是已跑通的 AI 工作流，还是想请全场帮忙拆解的难题，提交并经组织者审核后即可上墙接受附议。</p>
+          </div>
+          ${cfg.open ? '<button type="button" class="yinyu-ghost-btn" data-yinyu-open="self">提交一个候选议题 ↗</button>' : ""}
+        </div>`;
+      CC.I18n?.refresh();
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map(
+        (s) => `
+          <article class="yinyu-topic-item" data-spark-id="${esc(s.id)}">
+            <div class="yinyu-topic-main">
+              <div class="yinyu-topic-tags">
+                <span class="yinyu-chip accent">${esc(s.issue || cfg.issue)}</span>
+                <span class="yinyu-chip">${esc(FORMAT_LABELS[s.format] || "形式灵活")}</span>
+                <span class="yinyu-chip">${s.recommended ? "成员推荐" : "自荐提案"}</span>
+              </div>
+              <h5 data-no-i18n>${esc(s.topic)}</h5>
+              <p data-no-i18n>${esc(s.summary)}</p>
+              <div class="yinyu-topic-meta">
+                <span>引玉人：<strong data-no-i18n>${esc(s.speakerName)}</strong></span>
+                <span>预计 ${esc(s.duration || "20分钟")}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="yinyu-vote-btn"
+              data-yinyu-vote="${esc(s.id)}"
+              aria-pressed="${s.voted ? "true" : "false"}"
+              aria-label="${s.voted ? "取消附议该议题" : "附议该议题"}"
+            >
+              <span class="vote-icon" aria-hidden="true">${s.voted ? "✦" : "✧"}</span>
+              <span class="vote-num">${Number(s.votes || 0)}</span>
+              <span class="vote-label">${s.voted ? "已附议" : "附议"}</span>
+            </button>
+          </article>`,
+      )
+      .join("");
+    CC.I18n?.refresh();
+  }
+
+  let sparksGeneration = 0;
+  async function refreshSparks() {
+    if (!yinyuBoard) return;
+    const generation = ++sparksGeneration;
+    try {
+      const voterId = getVoterId();
+      const qs = voterId ? `?voterId=${encodeURIComponent(voterId)}` : "";
+      const payload = await CC.api("/api/sparks" + qs);
+      if (generation !== sparksGeneration) return;
+      sparkData = payload || DEFAULT_SPARK_DATA;
+    } catch (_) {
+      if (generation !== sparksGeneration) return;
+    }
+    renderYinyuProgress();
+    renderYinyuRoster();
+    renderYinyuWall();
+  }
+
+  function applyYinyuMode(mode) {
+    yinyuMode = mode === "nominate" ? "nominate" : "self";
+    if (!yinyuDialog || !yinyuForm) return;
+    const isNom = yinyuMode === "nominate";
+    $("#yinyu-mode-input").value = yinyuMode;
+    all("[data-yinyu-mode]").forEach((btn) => {
+      btn.setAttribute("aria-selected", String(btn.dataset.yinyuMode === yinyuMode));
+    });
+
+    $("#yinyu-dialog-title").textContent = isNom ? "推荐身边的引玉人" : "自荐成为引玉人";
+    $("#yinyu-dialog-desc").textContent = isNom
+      ? "如果你知道谁在某个 AI 场景里有精彩实践或值得探讨的课题，欢迎推荐给我们，组织者会先与你或对方确认。"
+      : "不需要“完美方案”，带上真实场景、做法或还没解开的难题，就能开启一场好讨论。联系方式仅组织者可见。";
+
+    const speakerLabel = $("#yinyu-speaker-label");
+    const speakerInput = $("#yinyu-speaker");
+    const recWrap = $("#yinyu-recommender-wrap");
+    const recInput = $("#yinyu-recommender");
+    const contactInput = $("#yinyu-contact");
+    const contactHint = $("#yinyu-contact-hint");
+    const submitBtn = $("#yinyu-submit-btn");
+    const autoNote = $("#yinyu-autofill-note");
+
+    if (speakerLabel) {
+      speakerLabel.innerHTML = isNom
+        ? '被推荐人称呼 <span class="yinyu-req">必填</span>'
+        : '你的称呼 <span class="yinyu-req">必填</span>';
+    }
+    if (speakerInput) {
+      speakerInput.placeholder = isNom ? "你想推荐哪位朋友？" : "昵称即可";
+    }
+    if (recWrap) recWrap.hidden = !isNom;
+    if (recInput) recInput.required = isNom;
+    if (contactInput) {
+      contactInput.placeholder = isNom
+        ? "留你的微信/邮箱，或被推荐人的公开联系方式"
+        : "微信、手机或邮箱（仅组织者联系使用，不公开）";
+    }
+    if (contactHint) {
+      contactHint.textContent = isNom
+        ? "组织者会先私下与你联系确认，不会在未经同意的情况下公开或打扰对方。"
+        : "仅用于组织者私下沟通排期与议题，绝不在公开页面显示。";
+    }
+    if (submitBtn) {
+      submitBtn.textContent = isNom ? "提交引玉人推荐 ↗" : "提交引玉人提案 ↗";
+    }
+
+    // Logged-in member autofill without overwriting manual user edits.
+    if (currentMemberName) {
+      if (isNom) {
+        if (autoFilledField === "speaker" && speakerInput.value === currentMemberName) {
+          speakerInput.value = "";
+        }
+        if (!recInput.value.trim()) {
+          recInput.value = currentMemberName;
+          autoFilledField = "recommender";
+        }
+      } else {
+        if (autoFilledField === "recommender" && recInput.value === currentMemberName) {
+          recInput.value = "";
+        }
+        if (!speakerInput.value.trim()) {
+          speakerInput.value = currentMemberName;
+          autoFilledField = "speaker";
+        }
+      }
+      if (autoNote) autoNote.hidden = false;
+    } else if (autoNote) {
+      autoNote.hidden = true;
+    }
+    CC.I18n?.refresh();
+  }
+
+  function openYinyuDialog(mode) {
+    if (!yinyuDialog) return;
+    const msgEl = $("#yinyu-form-msg");
+    if (msgEl) {
+      msgEl.className = "form-msg";
+      msgEl.textContent = "";
+    }
+    applyYinyuMode(mode || "self");
+    stopFollowMeteor();
+    yinyuDialog.showModal();
+    document.body.style.overflow = "hidden";
+    const firstFocus = yinyuMode === "nominate" ? $("#yinyu-speaker") : ($("#yinyu-speaker").value ? $("#yinyu-contact") : $("#yinyu-speaker"));
+    firstFocus?.focus();
+  }
+
+  if (yinyuBoard) {
+    yinyuBoard.addEventListener("click", async (e) => {
+      const openBtn = e.target.closest("[data-yinyu-open]");
+      if (openBtn) {
+        openYinyuDialog(openBtn.dataset.yinyuOpen);
+        return;
+      }
+      const rosterBtn = e.target.closest("[data-yinyu-roster]");
+      if (rosterBtn) {
+        rosterTab = rosterBtn.dataset.yinyuRoster;
+        renderYinyuRoster();
+        return;
+      }
+      const sortBtn = e.target.closest("[data-yinyu-sort]");
+      if (sortBtn) {
+        topicSort = sortBtn.dataset.yinyuSort;
+        renderYinyuWall();
+        return;
+      }
+      const voteBtn = e.target.closest("[data-yinyu-vote]");
+      if (voteBtn) {
+        const id = voteBtn.dataset.yinyuVote;
+        const item = (sparkData.shortlisted || []).find((x) => x.id === id);
+        if (!item || voteBtn.disabled) return;
+        voteBtn.disabled = true;
+        try {
+          const res = await CC.api(`/api/sparks/${encodeURIComponent(id)}/vote`, {
+            method: "POST",
+            body: JSON.stringify({ voterId: getVoterId() }),
+          });
+          item.votes = Number(res.votes || 0);
+          item.voted = !!res.voted;
+          voteBtn.setAttribute("aria-pressed", item.voted ? "true" : "false");
+          voteBtn.setAttribute("aria-label", item.voted ? "取消附议该议题" : "附议该议题");
+          voteBtn.querySelector(".vote-icon").textContent = item.voted ? "✦" : "✧";
+          voteBtn.querySelector(".vote-num").textContent = String(item.votes);
+          voteBtn.querySelector(".vote-label").textContent = item.voted ? "已附议" : "附议";
+          voteBtn.classList.remove("is-pop");
+          void voteBtn.offsetWidth;
+          voteBtn.classList.add("is-pop");
+          CC.I18n?.refresh();
+        } catch (err) {
+          const note = $("#yinyu-wall-note");
+          if (note) note.textContent = err.message || "附议失败，请稍后重试。";
+        } finally {
+          voteBtn.disabled = false;
+        }
+      }
+    });
+  }
+
+  if (yinyuDialog && yinyuForm) {
+    all("[data-yinyu-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => applyYinyuMode(btn.dataset.yinyuMode));
+    });
+    $("#yinyu-cancel-btn")?.addEventListener("click", () => yinyuDialog.close());
+
+    yinyuForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msgEl = $("#yinyu-form-msg");
+      const submitBtn = $("#yinyu-submit-btn");
+      msgEl.className = "form-msg";
+      msgEl.textContent = "提交中…";
+      submitBtn.disabled = true;
+
+      const body = Object.fromEntries(new FormData(yinyuForm).entries());
+      try {
+        const res = await CC.api("/api/sparks", {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+        msgEl.className = "form-msg ok";
+        msgEl.textContent =
+          res.message ||
+          "已收到你的引玉人提案！组织者审核后，入选议题将展示在首页候选议题墙。";
+        yinyuForm.reset();
+        autoFilledField = null;
+        applyYinyuMode(yinyuMode);
+        refreshSparks();
+      } catch (err) {
+        msgEl.className = "form-msg err";
+        msgEl.textContent = err.message || "提交失败，请检查填写内容后重试。";
+      } finally {
+        submitBtn.disabled = false;
+        CC.I18n?.refresh();
+      }
+    });
+  }
+
+  refreshSparks();
+
   document.addEventListener("cc:language", () => {
     refreshArchive();
     refreshAuth();
+    refreshSparks();
     schedulePaint();
   });
   document.addEventListener("cc:page", (e) => {
@@ -425,6 +884,7 @@
       if (!location.hash || location.hash === "#top") showEntry("#top");
       closeMenu();
       refreshAuth();
+      refreshSparks();
       schedulePaint();
     }
   });
@@ -432,6 +892,7 @@
     if (isActive()) {
       if (event.persisted) showEntry(location.hash);
       refreshAuth();
+      refreshSparks();
     }
   });
 

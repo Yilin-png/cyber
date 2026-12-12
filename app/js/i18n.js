@@ -72,6 +72,35 @@
     if (key.match(/^\d{4}\.\d{2}(上旬|中旬|下旬)$/)) return months(key);
     if ((match = key.match(/^(\d{4}\.\d{2}\.\d{2}) · 深圳 · 线下$/)))
       return `${match[1]} · Shenzhen · In person`;
+    const cnIssues = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+    const issueEn = (raw) => {
+      const m1 = String(raw || "").match(/^第([一二三四五六七八九十])期$/);
+      if (m1 && cnIssues[m1[1]]) return `Meetup ${cnIssues[m1[1]]}`;
+      const m2 = String(raw || "").match(/^第(\d+)期$/);
+      if (m2) return `Meetup ${m2[1]}`;
+      return raw === "下一期" ? "Next meetup" : raw === "时间灵活" ? "Flexible" : raw;
+    };
+    if (/^第(?:[一二三四五六七八九十]|\d+)期$/.test(key)) return issueEn(key);
+    if ((match = key.match(/^已确认 (\d+) \/ (\d+) 位$/)))
+      return `${match[1]} / ${match[2]} confirmed`;
+    if ((match = key.match(/^当前 (\d+) 个公开候选议题 · 经组织者审核后上墙供大家附议$/)))
+      return `${match[1]} public candidate topics · reviewed before publishing`;
+    if ((match = key.match(/^✦ (\d+) 人附议$/)))
+      return `✦ ${match[1]} seconded`;
+    if ((match = key.match(/^预计 (.+)$/)))
+      return `Est. ${match[1].replace("分钟", " min").replace("时间灵活", "flexible")}`;
+    if ((match = key.match(/^(.+) · 征集中$/)))
+      return `${issueEn(match[1])} · Open`;
+    if ((match = key.match(/^(.+) · 暂未开放$/)))
+      return `${issueEn(match[1])} · Closed`;
+    if ((match = key.match(/^(.+) · 席位已满（仍可投递下期）$/)))
+      return `${issueEn(match[1])} · Slots full (next meetup open)`;
+    if ((match = key.match(/^(.+)引玉人席位虚位以待$/)))
+      return `Lead sharer slots are open for ${issueEn(match[1])}`;
+    if ((match = key.match(/^时间说明：(.+)$/)))
+      return `Schedule: ${match[1]}`;
+    if ((match = key.match(/^共 (\d+) 条引玉人记录 · 待审核 (\d+) 上墙候选 (\d+) 已确认 (\d+) 往期 (\d+)$/)))
+      return `${match[1]} records · ${match[2]} pending · ${match[3]} on wall · ${match[4]} confirmed · ${match[5]} past`;
     return text;
   }
   function textNode(node) {
