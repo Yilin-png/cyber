@@ -54,6 +54,8 @@
       return `${match[1]} / ${t(match[2])}`;
     if ((match = key.match(/^共 (\d+) 条报名 · 已通过 (\d+) 已驳回 (\d+)$/)))
       return `${match[1]} applications · ${match[2]} approved · ${match[3]} rejected`;
+    if ((match = key.match(/^已清空 (\d+) 条报名记录（剩余 (\d+) 条，已开通成员账号不受影响）$/)))
+      return `Cleared ${match[1]} applications (${match[2]} remaining; existing member accounts unaffected)`;
     if ((match = key.match(/^已更新权限：(.+)$/)))
       return `Access updated: ${t(match[1])}`;
     if ((match = key.match(/^期次 (.+)$/))) return `Meetups ${match[1]}`;

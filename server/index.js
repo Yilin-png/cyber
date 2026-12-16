@@ -8,7 +8,7 @@ const cookieSession = require("cookie-session");
 try { require("dotenv").config(); } catch (_) {}
 
 const { formatChinaTime } = require("./time");
-const { parseIntent } = require("./intent");
+const { parseIntent, intentSessionKey } = require("./intent");
 const {
   SPARK_STATUSES,
   SPARK_FORMATS,
@@ -264,9 +264,13 @@ app.post("/api/apply", applyLimiter, (req, res) => {
   }
 
   const db = load();
-  const sameName = a => a.name === name && a.status === "pending";
-  if (db.applications.some(sameName)) {
-    return res.status(409).json({ error: "你已有待审核的申请，请耐心等待" });
+  const sessionKey = intentSessionKey(intentDates);
+  const samePending = a =>
+    a.name === name &&
+    a.status === "pending" &&
+    intentSessionKey(a.intentDates) === sessionKey;
+  if (db.applications.some(samePending)) {
+    return res.status(409).json({ error: "你已有该场活动的待审核申请，请耐心等待" });
   }
 
   const handle = genHandle(db, name);
@@ -719,6 +723,35 @@ app.post("/api/admin/applications/:id/reject", (req, res) => {
   appRow.rejectReason = safeText(req.body.reason, 200);
   save(db);
   res.json({ ok: true, application: adminApplication(appRow) });
+});
+
+app.delete("/api/admin/applications", (req, res) => {
+  if (!requireAdmin(req, res)) return;
+  const status = safeText(req.query.status, 20);
+  if (status && !APPLY_STATUSES.includes(status)) {
+    return res.status(400).json({ error: "无效状态" });
+  }
+  const db = load();
+  const before = db.applications.length;
+  if (status) {
+    db.applications = db.applications.filter(a => a.status !== status);
+  } else {
+    db.applications = [];
+  }
+  const remaining = db.applications.length;
+  const deleted = before - remaining;
+  save(db);
+  res.json({ ok: true, deleted, remaining });
+});
+
+app.delete("/api/admin/applications/:id", (req, res) => {
+  if (!requireAdmin(req, res)) return;
+  const db = load();
+  const idx = db.applications.findIndex(a => a.id === req.params.id);
+  if (idx < 0) return res.status(404).json({ error: "申请不存在" });
+  db.applications.splice(idx, 1);
+  save(db);
+  res.json({ ok: true, deleted: 1 });
 });
 
 app.get("/api/admin/users", (req, res) => {

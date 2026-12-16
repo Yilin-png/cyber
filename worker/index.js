@@ -24,7 +24,7 @@ import {
 } from "./session.js";
 import { GATHERINGS, gatheringBodyHtml, localizedGathering } from "./gatherings.js";
 import { formatChinaTime } from "./time.js";
-import { parseIntent } from "./intent.js";
+import { parseIntent, intentSessionKey } from "./intent.js";
 import {
   SPARK_STATUSES,
   SPARK_FORMATS,
@@ -372,12 +372,16 @@ app.post("/api/apply", applyLimiter, async (c) => {
     return c.json({ error: "请填写想交流的方向" }, 400);
   }
 
+  const sessionKey = intentSessionKey(intentDates);
   let handle;
   let rowId;
   try {
     await mutate(c.get("store"), (db) => {
-      const sameName = (a) => a.name === name && a.status === "pending";
-      if (db.applications.some(sameName)) {
+      const samePending = (a) =>
+        a.name === name &&
+        a.status === "pending" &&
+        intentSessionKey(a.intentDates) === sessionKey;
+      if (db.applications.some(samePending)) {
         const err = new Error("DUP");
         err.code = "DUP";
         throw err;
@@ -402,7 +406,7 @@ app.post("/api/apply", applyLimiter, async (c) => {
     });
   } catch (e) {
     if (e && e.code === "DUP") {
-      return c.json({ error: "你已有待审核的申请，请耐心等待" }, 409);
+      return c.json({ error: "你已有该场活动的待审核申请，请耐心等待" }, 409);
     }
     throw e;
   }
@@ -922,6 +926,46 @@ app.post("/api/admin/applications/:id/reject", async (c) => {
     throw e;
   }
   return c.json({ ok: true, application });
+});
+
+app.delete("/api/admin/applications", async (c) => {
+  if (!requireAdmin(c)) return c.json({ error: "请先登录管理账号" }, 403);
+  const status = safeText(c.req.query("status"), 20);
+  if (status && !APPLY_STATUSES.includes(status)) {
+    return c.json({ error: "无效状态" }, 400);
+  }
+  let deleted = 0;
+  let remaining = 0;
+  await mutate(c.get("store"), (db) => {
+    const before = db.applications.length;
+    if (status) {
+      db.applications = db.applications.filter((a) => a.status !== status);
+    } else {
+      db.applications = [];
+    }
+    remaining = db.applications.length;
+    deleted = before - remaining;
+  });
+  return c.json({ ok: true, deleted, remaining });
+});
+
+app.delete("/api/admin/applications/:id", async (c) => {
+  if (!requireAdmin(c)) return c.json({ error: "请先登录管理账号" }, 403);
+  try {
+    await mutate(c.get("store"), (db) => {
+      const idx = db.applications.findIndex((a) => a.id === c.req.param("id"));
+      if (idx < 0) {
+        const err = new Error("NF");
+        err.code = "NF";
+        throw err;
+      }
+      db.applications.splice(idx, 1);
+    });
+  } catch (e) {
+    if (e && e.code === "NF") return c.json({ error: "申请不存在" }, 404);
+    throw e;
+  }
+  return c.json({ ok: true, deleted: 1 });
 });
 
 app.get("/api/admin/users", async (c) => {

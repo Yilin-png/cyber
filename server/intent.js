@@ -35,4 +35,14 @@ function parseIntent(raw) {
   return out;
 }
 
-module.exports = { parseIntent };
+/** 提取报名记录对应的活动场次标识，避免同一人跨场次报名被误拦 */
+function intentSessionKey(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return "";
+  const joinM = text.match(/(?:最近一期|后续活动)（([^）]+)）/);
+  if (joinM) return `next:${joinM[1].trim().toLowerCase()}`;
+  const first = text.split(/[｜|]/)[0].trim();
+  return first.toLowerCase();
+}
+
+module.exports = { parseIntent, intentSessionKey };

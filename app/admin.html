@@ -121,6 +121,7 @@
   }
   .chip:hover{border-color:rgba(63,224,208,.45);color:var(--paper)}
   .chip[aria-pressed="true"]{border-color:var(--cyan);color:var(--cyan);background:rgba(63,224,208,.08)}
+  .chip-danger:hover{border-color:#d46d4b;color:#d46d4b}
   .filter-bar .spacer{flex:1}
   .row-actions{display:flex;flex-direction:column;gap:6px;align-items:stretch}
   .row-actions .btn{clip-path:none;padding:7px 11px;font-size:var(--text-xs);white-space:nowrap}
@@ -333,6 +334,7 @@
         <button class="chip" type="button" data-status="rejected" aria-pressed="false">已驳回</button>
         <span class="spacer"></span>
         <button class="chip" type="button" id="csvBtn">导出 CSV</button>
+        <button class="chip chip-danger" type="button" id="clearAppsBtn">清空报名记录</button>
       </div>
 
       <div id="credential"></div>
@@ -653,6 +655,7 @@ function render(rows) {
                 ${a.status === "approved"
                   ? `<button class="btn btn-ghost" data-act="reissue" data-id="${esc(a.id)}">重发通行码</button>` : ""}
                 <button class="btn btn-ghost" data-act="permissions" data-id="${esc(a.id)}">权限</button>
+                <button class="btn btn-ghost" data-act="delete" data-id="${esc(a.id)}">删除</button>
               </div>
             </td>
           </tr>`).join("")}
@@ -727,6 +730,12 @@ const actions = {
   },
   async permissions(id) {
     await openPermissions(id);
+  },
+  async delete(id) {
+    if (!confirm(CC.I18n?.t("确定删除这条报名记录？已开通的成员账号不受影响。") || "确定删除这条报名记录？已开通的成员账号不受影响。")) return false;
+    await CC.api(`/api/admin/applications/${encodeURIComponent(id)}`, { method: "DELETE" });
+    credentialBox.innerHTML = "";
+    setMsg("已删除该条报名记录", "ok");
   }
 };
 
@@ -829,6 +838,27 @@ document.getElementById("csvBtn").addEventListener("click", async () => {
     URL.revokeObjectURL(url);
   } catch (err) {
     setMsg(err.message, "err");
+  }
+});
+
+document.getElementById("clearAppsBtn").addEventListener("click", async () => {
+  if (!authed) return;
+  const promptText = status
+    ? "确定清空当前筛选下的全部报名记录？此操作不可撤销。已开通的成员账号和登录权限不受影响。"
+    : "确定清空全部报名记录？此操作不可撤销（建议先点击「导出 CSV」备份）。已开通的成员账号和登录权限不受影响。";
+  if (!confirm(CC.I18n?.t(promptText) || promptText)) return;
+  const btn = document.getElementById("clearAppsBtn");
+  btn.disabled = true;
+  try {
+    const query = status ? `?status=${encodeURIComponent(status)}` : "";
+    const res = await CC.api(`/api/admin/applications${query}`, { method: "DELETE" });
+    credentialBox.innerHTML = "";
+    await load();
+    setMsg(`已清空 ${res.deleted || 0} 条报名记录（剩余 ${res.remaining || 0} 条，已开通成员账号不受影响）`, "ok");
+  } catch (err) {
+    setMsg(err.message, "err");
+  } finally {
+    btn.disabled = false;
   }
 });
 

@@ -51,10 +51,16 @@ function check(label, ok, extra = "") {
   check("拉丁称呼走 slug", /^alice-?\d*$/.test(enName.data.handle || ""), enName.data.handle);
 
   const dup = await call("POST", "/api/apply", {
-    name: "张三" + stamp, intentDates: "再来一次",
+    name: "张三" + stamp, intentDates: "8月20日晚上｜补充：重复提交",
     message: "想交流的方向、拟分享的技巧以及遇到的困难与挑战。"
   });
-  check("同名待审去重 409", dup.status === 409, String(dup.status));
+  check("同名同场次待审去重 409", dup.status === 409, String(dup.status));
+
+  const otherSession = await call("POST", "/api/apply", {
+    name: "张三" + stamp, intentDates: "=1+1",
+    message: "@SUM(A1)"
+  });
+  check("同名不同场次允许报名 200", otherSession.status === 200 && otherSession.data.ok, String(otherSession.status));
 
   const bot = await call("POST", "/api/apply", {
     name: "Bot", intentDates: "x", website: "http://spam.example",
@@ -122,10 +128,8 @@ function check(label, ok, extra = "") {
     { reason: "本期名额已满" }, cookieHeader(jar), jar);
   check("驳回申请", reject.status === 200 && reject.data.application.status === "rejected");
 
-  const inject = await call("POST", "/api/apply", {
-    name: "Formula" + stamp, intentDates: "=1+1", message: "@SUM(A1)"
-  });
-  check("公式注入样本已录入", inject.status === 200);
+  const inject = otherSession;
+  check("跨场次与公式注入样本已录入", inject.status === 200);
 
   const csv = await fetch(BASE + "/api/admin/applications.csv", {
     headers: cookieHeader(jar)
@@ -182,6 +186,17 @@ function check(label, ok, extra = "") {
     afterClear.status === 200 && isolated.status === 200 && isolated.data.unlocked === false);
   const isolatedComment = await call("GET", "/api/gatherings/002/comments", undefined, cookieHeader(clearJar), clearJar);
   check("没有期次资格时不能看留言", isolatedComment.status === 403);
+
+  const delOne = await call("DELETE", `/api/admin/applications/${enName.data.id}`, undefined, cookieHeader(jar), jar);
+  check("单条删除报名记录", delOne.status === 200 && delOne.data.deleted === 1);
+
+  const clearAll = await call("DELETE", "/api/admin/applications", undefined, cookieHeader(jar), jar);
+  check("清空全部报名记录", clearAll.status === 200 && clearAll.data.remaining === 0 && clearAll.data.deleted >= 2,
+    JSON.stringify(clearAll.data));
+
+  const loginAfterClear = await call("POST", "/api/auth/login",
+    { handle: reissue.data.handle, passcode: reissue.data.passcode });
+  check("清空报名表不影响已开通成员登录", loginAfterClear.status === 200 && loginAfterClear.data.ok);
 
   let limited = 0;
   for (let i = 0; i < 8; i++) {
