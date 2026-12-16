@@ -30,6 +30,14 @@
 .meetup-page .meetup-facts .map-link {
   border-bottom: 1px solid var(--line);
 }
+@media (max-width: 800px) {
+  .meetup-page .auth-visual {
+    display: none;
+  }
+  .meetup-page .auth-layout {
+    min-height: 0;
+  }
+}
 @media (max-width: 600px) {
   .meetup-page .meetup-facts > div {
     grid-template-columns: 56px 1fr;
