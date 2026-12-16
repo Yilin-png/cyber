@@ -138,7 +138,11 @@
       ),
     ];
     for (const element of elements) {
-      if (skip(element) || element.matches("[data-language]")) continue;
+      if (
+        skip(element.matches("textarea") ? element.parentElement : element) ||
+        element.matches("[data-language]")
+      )
+        continue;
       if (element.matches("a[href]")) {
         const href = element.getAttribute("href");
         if (href && !href.startsWith("#")) {
@@ -146,7 +150,7 @@
             const url = new URL(href, location.href);
             if (
               url.origin === location.origin &&
-              /\/(?:index|login|apply|admin|process|photo-credits|gathering-\d+)\.html$/.test(
+              /\/(?:index|login|apply|rag-meetup|admin|process|photo-credits|gathering-\d+)\.html$/.test(
                 url.pathname,
               )
             ) {
