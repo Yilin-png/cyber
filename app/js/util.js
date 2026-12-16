@@ -26,7 +26,7 @@ CC.fmtChinaTime = (iso, withSeconds = false) => {
   }
 };
 
-/** 解析报名表拼出的 intentDates（兼容旧自由文本） */
+/** 解析报名表拼出的 intentDates（兼容单场活动报名与旧自由文本） */
 CC.parseIntent = (raw) => {
   const text = String(raw || "").trim();
   const out = {
@@ -39,6 +39,37 @@ CC.parseIntent = (raw) => {
     legacy: text
   };
   if (!text) return out;
+
+  if (/^活动报名：/.test(text)) {
+    const parts = text.replace(/^活动报名：\s*/, "").split(/[｜|]/).map((s) => s.trim()).filter(Boolean);
+    let head = parts[0] || "";
+    const placeM = head.match(/（([^）]+)）\s*$/);
+    if (placeM) {
+      out.area = placeM[1].trim();
+      head = head.slice(0, placeM.index).trim();
+    }
+    const whenM = head.match(/^(\d{4}[./-]\d{1,2}[./-]\d{1,2}(?:\s+[^\s]+)?)\s+(.+)$/);
+    if (whenM) {
+      out.period = whenM[1].trim();
+      out.nextLabel = whenM[2].trim();
+    } else {
+      out.nextLabel = head;
+    }
+    const extraNotes = [];
+    for (const part of parts.slice(1)) {
+      if (/^补充：/.test(part)) {
+        const v = part.replace(/^补充：\s*/, "").trim();
+        if (v) extraNotes.push(v);
+      } else if (!out.joinNext) {
+        out.joinNext = part;
+      } else {
+        extraNotes.push(part);
+      }
+    }
+    out.note = extraNotes.join(" · ");
+    out.legacy = "";
+    return out;
+  }
 
   const joinM = text.match(/(?:最近一期|后续活动)（([^）]+)）：\s*([^｜]+)/);
   if (joinM) {
